@@ -2005,6 +2005,25 @@ export class SubagentManager {
   }
 }
 
+export function parseExtensionSubagentFile(
+  content: string,
+  filePath: string,
+  refusals?: Map<string, SubagentError>,
+): SubagentConfig | undefined {
+  try {
+    return parseSubagentContent(
+      content,
+      filePath,
+      'extension',
+      new SubagentValidator(),
+    );
+  } catch (error) {
+    warnInvalidSubagentFile(filePath, error);
+    if (refusals) recordExecutionRefusal(refusals, error);
+    return undefined;
+  }
+}
+
 export async function loadSubagentFromDir(
   baseDir: string,
   // R10-2: when provided, execution refusals (an agent file that declares
@@ -2024,16 +2043,10 @@ export async function loadSubagentFromDir(
 
       try {
         const content = await fs.readFile(filePath, 'utf8');
-        const config = parseSubagentContent(
-          content,
-          filePath,
-          'extension',
-          new SubagentValidator(),
-        );
-        subagents.push(config);
+        const config = parseExtensionSubagentFile(content, filePath, refusals);
+        if (config) subagents.push(config);
       } catch (error) {
         warnInvalidSubagentFile(filePath, error);
-        if (refusals) recordExecutionRefusal(refusals, error);
         continue;
       }
     }
