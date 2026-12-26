@@ -67,6 +67,7 @@ describe('createSpawnChannelFactory direct-bind cold fallback bootstrap', () => 
       },
       consumeDirectBindRequest: () => ({
         standbyOnlyLightweightBootstrap: true,
+        deferMcpDiscovery: true,
         compiledIndexPath: '/store/compiled-index.rev1.json',
         extensionPins: [pin],
       }),
@@ -79,6 +80,7 @@ describe('createSpawnChannelFactory direct-bind cold fallback bootstrap', () => 
     const spawnEnv = mockSpawn.mock.calls[0]![2].env as Record<string, string>;
     expect(JSON.parse(spawnEnv[PRIVATE_DIRECT_BIND_BOOTSTRAP_ENV]!)).toEqual({
       standbyOnlyLightweightBootstrap: true,
+      deferMcpDiscovery: true,
       compiledIndexPath: '/store/compiled-index.rev1.json',
       extensionPins: [pin],
     });
@@ -114,11 +116,12 @@ describe('createSpawnChannelFactory direct-bind cold fallback bootstrap', () => 
     expect(spawnEnv[PRIVATE_DIRECT_BIND_BOOTSTRAP_ENV]).toBeUndefined();
   });
 
-  it('forwards compiledIndexPath and extensionPins on cold spawn when standbyPool is undefined', async () => {
+  it('forwards compiledIndexPath, extensionPins, and deferMcpDiscovery on cold spawn when standbyPool is undefined', async () => {
     mockSpawn.mockReturnValue(createFakeChildProcess());
     const pin = { name: 'ext-one', version: '1.0.0', sha256: sha };
     const consumeDirectBindRequest = vi.fn(() => ({
       standbyOnlyLightweightBootstrap: true,
+      deferMcpDiscovery: true,
       compiledIndexPath: '/store/compiled-index.rev1.json',
       extensionPins: [pin],
     }));
@@ -134,6 +137,7 @@ describe('createSpawnChannelFactory direct-bind cold fallback bootstrap', () => 
     const spawnEnv = mockSpawn.mock.calls[0]![2].env as Record<string, string>;
     expect(JSON.parse(spawnEnv[PRIVATE_DIRECT_BIND_BOOTSTRAP_ENV]!)).toEqual({
       standbyOnlyLightweightBootstrap: true,
+      deferMcpDiscovery: true,
       compiledIndexPath: '/store/compiled-index.rev1.json',
       extensionPins: [pin],
     });

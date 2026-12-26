@@ -292,6 +292,7 @@ describe('ACP compiled extension index standby handoff, cache, and reload RPC', 
     const env: NodeJS.ProcessEnv = {
       [PRIVATE_DIRECT_BIND_BOOTSTRAP_ENV]: JSON.stringify({
         standbyOnlyLightweightBootstrap: true,
+        deferMcpDiscovery: true,
         compiledIndexPath: idx1,
         extensionPins: [pin],
       }),
@@ -305,6 +306,7 @@ describe('ACP compiled extension index standby handoff, cache, and reload RPC', 
     expect(env[PRIVATE_DIRECT_BIND_BOOTSTRAP_ENV]).toBeUndefined();
     expect(parsed).toEqual({
       standbyOnlyLightweightBootstrap: true,
+      deferMcpDiscovery: true,
       compiledIndexPath: idx1,
       extensionPins: [pin],
     });

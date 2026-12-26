@@ -56,6 +56,7 @@ import {
   PRIVATE_DIRECT_BIND_BOOTSTRAP_ENV,
   type StandbyChannelPool,
   type StandbyExtensionPin,
+  type StandbyModelSpec,
 } from './standby-channel-pool.js';
 
 let cachedMemoryArgs: string[] | undefined;
@@ -414,6 +415,8 @@ export interface DirectBindRequest {
   readonly standbyOnlyLightweightBootstrap?: boolean;
   readonly compiledIndexPath?: string;
   readonly extensionPins?: readonly StandbyExtensionPin[];
+  readonly modelSpec?: StandbyModelSpec;
+  readonly deferMcpDiscovery?: boolean;
 }
 
 function buildColdDirectBindBootstrapPayload(
@@ -428,6 +431,9 @@ function buildColdDirectBindBootstrapPayload(
   }
   if (directBind.extensionPins && directBind.extensionPins.length > 0) {
     payload['extensionPins'] = directBind.extensionPins;
+  }
+  if (directBind.deferMcpDiscovery) {
+    payload['deferMcpDiscovery'] = true;
   }
   return Object.keys(payload).length > 0 ? payload : undefined;
 }
@@ -727,6 +733,12 @@ export function createSpawnChannelFactory(
               ...(directBind.extensionPins &&
               directBind.extensionPins.length > 0
                 ? { extensionPins: directBind.extensionPins }
+                : {}),
+              ...(directBind.modelSpec
+                ? { modelSpec: directBind.modelSpec }
+                : {}),
+              ...(directBind.deferMcpDiscovery
+                ? { deferMcpDiscovery: true }
                 : {}),
             }
           : {}),

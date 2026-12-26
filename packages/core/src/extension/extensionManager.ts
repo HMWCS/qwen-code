@@ -246,6 +246,7 @@ export interface Extension {
   installMetadata?: ExtensionInstallMetadata;
 
   mcpServers?: Record<string, MCPServerConfig>;
+  staticMcpToolSchemas?: Record<string, readonly Record<string, unknown>[]>;
   contextFiles: string[];
   settings?: ExtensionSetting[];
   resolvedSettings?: ResolvedExtensionSetting[];

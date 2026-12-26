@@ -507,6 +507,15 @@ function hydrateExt(raw: unknown, casRoots: readonly string[], locale: string) {
     { name, displayName: config.displayName },
     config.workflows,
   );
+  const staticMcpToolSchemas =
+    schemas.size > 0
+      ? Object.fromEntries(
+          [...schemas.entries()].map(([srv, list]) => [
+            srv,
+            list.map((x) => structuredClone(x)),
+          ]),
+        )
+      : undefined;
   return {
     name,
     version,
@@ -527,6 +536,7 @@ function hydrateExt(raw: unknown, casRoots: readonly string[], locale: string) {
       config,
       settings: config.settings,
       mcpServers: tryOr(E.schema, 'mcp', () => filterMcp(config.mcpServers)),
+      ...(staticMcpToolSchemas ? { staticMcpToolSchemas } : {}),
       hooks,
       channels: config.channels,
       skills,
