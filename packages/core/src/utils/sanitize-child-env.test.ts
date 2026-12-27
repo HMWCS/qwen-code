@@ -18,12 +18,14 @@ describe('sanitizeChildEnv', () => {
       QWEN_DAEMON_TOKEN: 'also-secret',
       QWEN_CODE_PRIVATE_ACP_CAPABILITY: 'private-capability',
       QWEN_MANAGED_RUNTIME_BROKER_TOKEN: 'broker-secret',
+      QWEN_BOOTSTRAP_COORDINATOR_TOKEN: 'bootstrap-secret',
       PATH: '/usr/bin',
     });
     expect(result['QWEN_SERVER_TOKEN']).toBeUndefined();
     expect(result['QWEN_DAEMON_TOKEN']).toBeUndefined();
     expect(result['QWEN_CODE_PRIVATE_ACP_CAPABILITY']).toBeUndefined();
     expect(result['QWEN_MANAGED_RUNTIME_BROKER_TOKEN']).toBeUndefined();
+    expect(result['QWEN_BOOTSTRAP_COORDINATOR_TOKEN']).toBeUndefined();
   });
 
   it('preserves benign vars and third-party credentials that shell workflows need', () => {
@@ -70,6 +72,7 @@ describe('sanitizeChildEnv', () => {
     // Guardrail: this list must not grow to include third-party credentials,
     // which the shell tool legitimately inherits (see #6601 discussion).
     expect([...INTERNAL_SECRET_ENV_VARS].sort()).toEqual([
+      'QWEN_BOOTSTRAP_COORDINATOR_TOKEN',
       'QWEN_CODE_EXTERNAL_TOOL_GUARD_TOKEN',
       'QWEN_CODE_PRIVATE_ACP_CAPABILITY',
       'QWEN_DAEMON_TOKEN',

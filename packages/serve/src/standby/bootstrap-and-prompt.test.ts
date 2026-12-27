@@ -14,6 +14,7 @@ import {
   RequestedSessionIdRejectedError,
   SessionNotFoundError,
 } from '@qwen-code/acp-bridge/bridgeErrors';
+import { _setSandboxMountExistsForTest } from '@qwen-code/acp-bridge/workspacePaths';
 import express from 'express';
 import type { BridgeSpawnRequest } from '../acp-session-bridge.js';
 import { bearerAuth } from '../auth.js';
@@ -870,4 +871,142 @@ describe('POST /workspaces/:workspace/bootstrap-and-prompt & GET /session/:id/tu
     expect(retryRes.body.sessionId).toBe(SESSION_2);
     expect(retryRes.body.promptAttemptId).toBe(ATTEMPT_2);
   });
+
+  it('canonicalizes symlink aliases and trailing slashes for receipt fallback while still failing closed on unregistered dirs', async () => {
+    const primaryDir = dirs.makeDir('bp-canon-primary-');
+    const wsDir = dirs.makeDir('bp-canon-ws-');
+    const aliasDir = path.join(dirs.makeDir('bp-canon-alias-'), 'ws-link');
+    fs.symlinkSync(wsDir, aliasDir, 'dir');
+    const unregisteredDir = dirs.makeDir('bp-canon-unreg-');
+    for (const dir of [wsDir, unregisteredDir]) {
+      fs.mkdirSync(path.join(dir, '.qwen'), { recursive: true });
+      fs.writeFileSync(
+        path.join(dir, '.qwen', 'configuration-receipt.json'),
+        JSON.stringify({ configurationDigest: DIGEST_A }),
+      );
+    }
+
+    const closedSrv = http.createServer();
+    await new Promise<void>((r) => closedSrv.listen(0, '127.0.0.1', r));
+    const closedPort = (closedSrv.address() as AddressInfo).port;
+    await new Promise<void>((r) => closedSrv.close(() => r()));
+
+    const { app, registry, primary } = makeStandbyServeApp(primaryDir, {
+      daemonEnv: { QWEN_BOOTSTRAP_COORDINATOR_PORT: String(closedPort) },
+    });
+    attachMockBridge(primary);
+    const wsRuntime = makeStandbyRuntime(wsDir, {
+      primary: false,
+      trusted: true,
+    });
+    attachMockBridge(wsRuntime);
+    registry.add(wsRuntime);
+
+    const aliasRes = await postBootstrap(
+      app,
+      aliasDir,
+      makeBody(aliasDir, { sessionId: SESSION_1, promptAttemptId: ATTEMPT_1 }),
+    );
+    expect([aliasRes.status, aliasRes.body.bootstrapHit]).toEqual([202, false]);
+
+    const slashRes = await postBootstrap(
+      app,
+      `${wsDir}/`,
+      makeBody(`${wsDir}/`, {
+        sessionId: SESSION_2,
+        promptAttemptId: ATTEMPT_2,
+      }),
+    );
+    expect([slashRes.status, slashRes.body.bootstrapHit]).toEqual([202, false]);
+
+    const unregRes = await postBootstrap(
+      app,
+      unregisteredDir,
+      makeBody(unregisteredDir, {
+        sessionId: '33333333-3333-4333-8333-333333333333',
+        promptAttemptId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      }),
+    );
+    expect([
+      unregRes.status,
+      unregRes.body.code,
+      unregRes.body.actualConfigDigest,
+    ]).toEqual([409, 'BOOTSTRAP_DIGEST_MISMATCH', ZERO_CONFIG_DIGEST]);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'translates Windows-shaped sandbox paths before normalization and preserves traversal/containment guards',
+    async () => {
+      const seenCwds: string[] = [];
+      const { app, registry, primary } = makeStandbyServeApp(
+        dirs.makeDir('bp-win-primary-'),
+        {
+          awaitBootstrap: async (input) => {
+            seenCwds.push(input.workspaceCwd);
+            return { ok: true, bootstrapHit: true };
+          },
+        },
+      );
+      attachMockBridge(primary);
+
+      vi.stubEnv('SANDBOX', 'qwen-code-sandbox-0');
+      _setSandboxMountExistsForTest(
+        (p) => p === '/c/work/ws' || p === '/c/work/other',
+      );
+      try {
+        const res = await postBootstrap(
+          app,
+          'C:\\work\\ws',
+          makeBody('C:\\work\\ws'),
+        );
+        expect([res.status, res.body.code, seenCwds]).toEqual([
+          400,
+          'workspace_mismatch',
+          ['/c/work/ws'],
+        ]);
+
+        const winRuntime = makeStandbyRuntime('/c/work/ws', {
+          primary: false,
+          trusted: false,
+        });
+        attachMockBridge(winRuntime);
+        registry.add(winRuntime);
+        const matched = await postBootstrap(
+          app,
+          'C:\\work\\ws',
+          makeBody('C:\\work\\ws', {
+            sessionId: SESSION_2,
+            promptAttemptId: ATTEMPT_2,
+          }),
+        );
+        expect([matched.status, matched.body.code]).toEqual([
+          403,
+          'untrusted_workspace',
+        ]);
+
+        const trav = await postBootstrap(
+          app,
+          'C:\\work\\ws',
+          makeBody('C:\\work\\ws\\..\\other'),
+        );
+        expect([trav.status, trav.body.code]).toEqual([
+          400,
+          'invalid_working_dir',
+        ]);
+
+        const outside = await postBootstrap(
+          app,
+          'C:\\work\\ws',
+          makeBody('C:\\work\\other'),
+        );
+        expect([outside.status, outside.body.code]).toEqual([
+          403,
+          'containment_violation',
+        ]);
+      } finally {
+        vi.unstubAllEnvs();
+        _setSandboxMountExistsForTest(undefined);
+      }
+    },
+  );
 });

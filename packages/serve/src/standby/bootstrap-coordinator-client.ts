@@ -6,6 +6,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { canonicalizeWorkspace } from '@qwen-code/acp-bridge/workspacePaths';
 import { openSyncNoFollow } from '@qwen-code/qwen-code-core/noFollowOpen';
 import type { WorkspaceRegistry } from '../workspace-registry.js';
 
@@ -185,7 +186,29 @@ function resolveActiveTrustedWorkspaceCwd(
   workspaceRegistry: WorkspaceRegistry,
   workspaceCwd: string,
 ): string | undefined {
-  const entry = workspaceRegistry.getEntryByWorkspaceCwd(workspaceCwd);
+  let entry = workspaceRegistry.getEntryByWorkspaceCwd(workspaceCwd);
+  if (!entry) {
+    try {
+      const canonical = canonicalizeWorkspace(workspaceCwd);
+      if (canonical !== workspaceCwd) {
+        entry = workspaceRegistry.getEntryByWorkspaceCwd(canonical);
+      }
+      if (!entry) {
+        for (const candidate of workspaceRegistry.listEntries()) {
+          try {
+            if (canonicalizeWorkspace(candidate.workspaceCwd) === canonical) {
+              entry = candidate;
+              break;
+            }
+          } catch {
+            continue;
+          }
+        }
+      }
+    } catch {
+      return undefined;
+    }
+  }
   if (!entry || entry.state !== 'active' || !entry.current?.runtime) {
     return undefined;
   }

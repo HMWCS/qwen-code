@@ -148,19 +148,21 @@ function parseNormalizedAbsolutePath(raw: unknown): string | null {
     typeof raw !== 'string' ||
     raw.trim().length === 0 ||
     raw.includes('\0') ||
-    raw.includes('\\') ||
     raw.length > MAX_WORKSPACE_PATH_LENGTH
   ) {
     return null;
   }
-  const segments = raw.split('/');
+  const translated = translateAndCheckAbsoluteWorkspacePath(raw);
+  if (translated === null) return null;
+  const sep = process.platform === 'win32' ? /[/\\]/ : /\//;
+  const segments = translated.split(sep);
   if (segments.includes('..') || segments.includes('.')) {
     return null;
   }
-  const translated = translateAndCheckAbsoluteWorkspacePath(raw);
-  if (translated === null) return null;
   const normalized = path.normalize(translated);
-  if (normalized !== translated) return null;
+  const comparable =
+    process.platform === 'win32' ? translated.replace(/\//g, '\\') : translated;
+  if (normalized !== comparable) return null;
   return normalized;
 }
 
@@ -690,7 +692,7 @@ export function registerBootstrapAndPromptRoutes(
 
           const runtime = await resolveWorkspaceRuntimeFromParamAsync(
             deps.workspaceRegistry,
-            req,
+            { params: { workspace: workspaceCwd } } as unknown as Request,
             res,
             'workspace',
           );
