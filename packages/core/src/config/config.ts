@@ -4367,7 +4367,7 @@ export class Config {
       if (options?.deferBackgroundScans) {
         this.deferredBackgroundScans = true;
       } else {
-        await runAutoSkillCuratorForConfig(this);
+        await runAutoSkillCuratorForConfig(this, this.debugLogger);
       }
       this.skillManager = new SkillManager(
         this,
@@ -4551,7 +4551,7 @@ export class Config {
     if (options?.deferBackgroundScans) {
       this.deferredBackgroundScans = true;
     } else {
-      scheduleStaleAgentWorktreeSweep(this);
+      scheduleStaleAgentWorktreeSweep(this, this.debugLogger);
     }
   }
 
