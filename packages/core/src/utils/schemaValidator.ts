@@ -211,15 +211,12 @@ function isExactJsonValue(value: unknown): boolean {
 // identity so distinct schema objects never collide on `$id` and short-lived
 // schemas are garbage-collected.
 const strictCompileAjvCache = new Map<string, Ajv>();
-function hasStringSchemaId(v: unknown, seen = new Set<unknown>()): boolean {
+function hasSchemaIdKey(v: unknown, seen = new Set<unknown>()): boolean {
   if (!v || typeof v !== 'object' || seen.has(v)) return false;
   seen.add(v);
-  if (Array.isArray(v)) return v.some((x) => hasStringSchemaId(x, seen));
-  return Object.entries(v).some(
-    ([k, val]) =>
-      ((k === '$id' || k === 'id') && typeof val === 'string') ||
-      hasStringSchemaId(val, seen),
-  );
+  if (Array.isArray(v)) return v.some((x) => hasSchemaIdKey(x, seen));
+  if ('$id' in v || 'id' in v) return true;
+  return Object.values(v).some((val) => hasSchemaIdKey(val, seen));
 }
 
 const strictValidators = new WeakMap<
@@ -313,7 +310,7 @@ export class SchemaValidator {
       allowUnionTypes: true, // type: ["a","b"]
       allowMatchingProperties: options.allowMatchingProperties === true,
     };
-    const reuse = !hasStringSchemaId(schema);
+    const reuse = !hasSchemaIdKey(schema);
     const key = `${draft2020}:${strictOptions.allowMatchingProperties}`;
     let strictAjv = reuse ? strictCompileAjvCache.get(key) : undefined;
     if (!strictAjv) {
@@ -330,7 +327,13 @@ export class SchemaValidator {
     } catch (error) {
       return error instanceof Error ? error.message : String(error);
     } finally {
-      if (reuse) strictAjv.removeSchema(schema as AnySchema);
+      if (reuse) {
+        try {
+          strictAjv.removeSchema(schema as AnySchema);
+        } catch {
+          // Ignore cleanup errors for schemas rejected before registration.
+        }
+      }
     }
   }
 

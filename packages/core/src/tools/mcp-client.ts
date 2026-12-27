@@ -584,7 +584,7 @@ export function getMcpAppResourceUri(tool: {
     : undefined;
 }
 
-function getMcpAppVisibility(tool: {
+export function getMcpAppVisibility(tool: {
   _meta?: Record<string, unknown>;
 }): readonly string[] | undefined {
   const ui = tool._meta?.['ui'];

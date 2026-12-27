@@ -106,11 +106,10 @@ export class DeferredStaticMcpState {
         const name = row && typeof row['name'] === 'string' ? row['name'] : '';
         if (!row || !name || !mcp.isEnabled({ name }, n, cfg)) continue;
         const meta = rec(row['_meta']);
-        const rv = rec(meta?.['ui'])?.['visibility'];
-        const vis = Array.isArray(rv)
-          ? rv.filter((x): x is string => typeof x === 'string')
-          : void 0;
-        if (vis && !vis.includes('model') && !vis.includes('app')) continue;
+        const toolMeta = meta ? { _meta: meta } : {};
+        const vis = mcp.getMcpAppVisibility(toolMeta);
+        if (!mcp.isMcpToolVisibleToModel(toolMeta) && !vis?.includes('app'))
+          continue;
         const sc = row['inputSchema'] ??
           row['parametersJsonSchema'] ?? { type: 'object', properties: {} };
         const desc =

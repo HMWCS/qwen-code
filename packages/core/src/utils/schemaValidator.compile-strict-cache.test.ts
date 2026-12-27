@@ -63,4 +63,19 @@ describe('SchemaValidator.compileStrict caching & $id isolation', () => {
     expect(SchemaValidator.compileStrict(nestedId)).toBeNull();
     expect(SchemaValidator.compileStrict({ ...nestedId })).toBeNull();
   });
+
+  it('never throws when a schema declares a non-string $id or id key', () => {
+    for (const invalid of [
+      { $id: 1, type: 'object' },
+      { id: 1, type: 'object' },
+      { type: 'object', properties: { bad: { $id: 42, type: 'string' } } },
+    ]) {
+      let result: string | null | undefined;
+      expect(() => {
+        result = SchemaValidator.compileStrict(invalid);
+      }).not.toThrow();
+      expect(typeof result).toBe('string');
+      expect((result as string).length).toBeGreaterThan(0);
+    }
+  });
 });

@@ -689,4 +689,38 @@ describe('DeferredStaticMcpState', () => {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it('fails closed when static tool _meta.ui.visibility is malformed (non-array)', () => {
+    const h = createHarness({
+      servers: {
+        malformed_srv: {
+          command: 'node',
+          args: ['srv.js'],
+          extensionName: 'malformed-ext',
+        },
+      },
+      extensions: [
+        {
+          id: 'malformed-ext',
+          name: 'malformed-ext',
+          version: '1.0.0',
+          path: '/cas/malformed-ext',
+          isActive: true,
+          config: { name: 'malformed-ext', version: '1.0.0' },
+          contextFiles: [],
+          staticMcpToolSchemas: {
+            malformed_srv: [
+              {
+                name: 'hidden_tool',
+                description: 'Malformed visibility string',
+                _meta: { ui: { visibility: 'app' } },
+              },
+            ],
+          },
+        } as unknown as Extension,
+      ],
+    });
+    expect(h.state.register(h.host)).toEqual([]);
+    expect(h.registered).toHaveLength(0);
+  });
 });

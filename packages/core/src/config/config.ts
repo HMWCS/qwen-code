@@ -4467,7 +4467,9 @@ export class Config {
       `Tool registry initialized with ${this.toolRegistry.getAllToolNames().length} tools`,
     );
     if (!options?.skipMcpDiscovery)
-      this.toolRegistry.getMcpClientManager?.()?.registerDeferredStaticTools();
+      this.toolRegistry
+        .getMcpClientManager?.()
+        ?.registerDeferredStaticTools?.();
 
     if (
       !(options?.skipLlmInitialization ?? options?.skipGeminiInitialization) &&
